@@ -79,31 +79,49 @@ def evaluate(files,cases,runner):
             outcomes.append({"case":i,"pass":result.get("status")=="ok" and actual==c.stdout,"expected":c.stdout,"actual":actual,"execution":result.get("status"),"stderr":result.get("stderr","")})
         return outcomes
 
-def forge_project(spec,provider,runner,rounds=3):
+def forge_project(spec,provider,runner,rounds=3,candidates=1):
     if type(rounds) is not int or not 1<=rounds<=5: raise ValueError("rounds must be 1..5")
+    if type(candidates) is not int or not 1<=candidates<=4: raise ValueError("candidates must be 1..4")
     events=[{"glyph":"𝔓","goal":spec.goal,"training_cases":len(spec.examples)},{"glyph":"𝔖","interface":"Python stdlib, stdin/stdout"},{"glyph":"ℜ","pattern":"black-box CLI contract"}]
     feedback=[]
     previous=None
+    seen=set()
     for i in range(rounds):
-        prompt=json.dumps({"task":"Implement a Python 3 standard-library CLI with main.py entry point. Return {files: {relative_python_path: source}} only. Read stdin, write exact stdout. No dependencies or network. Repair using training feedback.","goal":spec.goal,"examples":[{"stdin":c.stdin,"stdout":c.stdout} for c in spec.examples],"previous":previous,"feedback":feedback})
-        try:
-            candidate=validate_files(provider.generate(prompt)["files"])
-        except (ValueError,TypeError,KeyError,SyntaxError,RecursionError,OSError) as exc:
-            feedback=[{"error":type(exc).__name__}]
-            events.append({"glyph":"𝔠","iteration":i+1,"error":type(exc).__name__})
-            events.append({"glyph":"♻","decision":"retry"})
-            continue
-        previous=candidate
-        hashes={p:hashlib.sha256(s.encode()).hexdigest() for p,s in candidate.items()}
-        events.append({"glyph":"𝔠","iteration":i+1,"files":hashes})
-        training=evaluate(candidate,spec.examples,runner)
-        events.append({"glyph":"𝔳","training":training})
-        if any(x["execution"]=="unavailable" for x in training):
-            return {"accepted":False,"reason":"isolated runner unavailable","events":events}
-        if not all(x["pass"] for x in training):
-            feedback=training
+        viable=[]
+        for j in range(candidates):
+            prompt=json.dumps({"task":"Implement a Python 3 standard-library CLI with main.py entry point. Return {files: {relative_python_path: source}} only. Read stdin, write exact stdout. No dependencies or network. Repair using training feedback. Explore distinct implementations.","goal":spec.goal,"examples":[{"stdin":c.stdin,"stdout":c.stdout} for c in spec.examples],"previous":previous,"feedback":feedback,"candidate_index":j})
+            try:
+                candidate=validate_files(provider.generate(prompt)["files"])
+            except (ValueError,TypeError,KeyError,SyntaxError,RecursionError,OSError) as exc:
+                feedback=[{"error":type(exc).__name__}]
+                events.append({"glyph":"𝔠","iteration":i+1,"candidate":j+1,"error":type(exc).__name__})
+                continue
+            hashes={p:hashlib.sha256(s.encode()).hexdigest() for p,s in candidate.items()}
+            key=hashlib.sha256(json.dumps(hashes,sort_keys=True).encode()).hexdigest()
+            if key in seen:
+                events.append({"glyph":"𝔠","iteration":i+1,"candidate":j+1,"duplicate":True})
+                continue
+            seen.add(key)
+            previous=candidate
+            nodes=sum(sum(1 for _ in ast.walk(ast.parse(s))) for s in candidate.values())
+            size=sum(len(s.encode()) for s in candidate.values())
+            events.append({"glyph":"𝔠","iteration":i+1,"candidate":j+1,"files":hashes,"ast_nodes":nodes,"source_bytes":size})
+            training=evaluate(candidate,spec.examples,runner)
+            events.append({"glyph":"𝔳","candidate":key,"training":training})
+            if any(x["execution"] in {"unavailable","cleanup_error"} for x in training):
+                return {"accepted":False,"reason":"isolated runner unavailable or cleanup failed","events":events}
+            if all(x["pass"] for x in training):
+                viable.append(((nodes,size,key),candidate,hashes))
+                feedback=[{"status":"training passed; seek simpler distinct implementation"}]
+            else:
+                feedback=training
+                # Permit a later retry of identical source after transient runtime failure.
+                if any(x["execution"] in {"timeout","error"} for x in training): seen.discard(key)
+        if not viable:
             events.append({"glyph":"♻","decision":"repair"})
             continue
+        rank,candidate,hashes=min(viable,key=lambda x:x[0])
+        events.append({"glyph":"𝔊","selection":"minimum AST nodes then source bytes then hash","viable_candidates":len(viable),"selected":rank[2],"ast_nodes":rank[0],"source_bytes":rank[1]})
         holdout=evaluate(candidate,spec.holdout,runner)
         accepted=all(x["pass"] for x in holdout)
         events.append({"glyph":"𝔳","holdout":holdout})

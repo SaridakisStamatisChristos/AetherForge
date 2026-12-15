@@ -6,3 +6,4 @@ build/
 dist/
 .forge/
 node_modules/
+web/dist/

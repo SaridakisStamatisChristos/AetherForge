@@ -68,3 +68,12 @@ class ProjectTests(unittest.TestCase):
             r=DockerRunner(timeout=30).run(p,"")
             self.assertEqual(r["status"],"ok",r)
             self.assertEqual(r["stdout"],"readonly\noffline\n")
+
+    @unittest.skipUnless(os.environ.get("FORGE_DOCKER_TEST")=="1","requires preloaded Docker image")
+    def test_real_output_limit(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d); p.chmod(0o755)
+            f=p/"main.py"; f.write_text("print('x'*200000)\n"); f.chmod(0o644)
+            r=DockerRunner(timeout=30,output_limit=1024).run(p,"")
+            self.assertEqual(r["status"],"output_limit",r)
+            self.assertLessEqual(len(r["stdout"]),1024)

@@ -42,3 +42,7 @@ The project path accepts a goal and external stdin/stdout examples. It requests 
     python -m aetherforge.web
 
 Open http://127.0.0.1:8765. The workbench runs offline expression synthesis and inspects exported project reports. Live model selection and project execution are CLI-only. Frontend dependencies require a one-time npm install; the Python engine has no third-party dependencies.
+
+For comparative project synthesis, add --candidates 2 (up to 4). Candidates are evaluated on training cases, duplicates are skipped, and viable candidates are selected by AST node count, source bytes and deterministic hash. Held-out cases are evaluated only for the selected candidate. AST size is a structural proxy, not a performance or novelty score.
+
+The qualification suite includes an eight-task integer-function corpus, live loopback HTTP transport tests for both provider protocols (scripted responses), workbench API tests and Docker isolation checks. It does not establish accuracy of any particular LLM.
