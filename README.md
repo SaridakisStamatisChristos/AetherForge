@@ -41,7 +41,7 @@ The project path accepts a goal and external stdin/stdout examples. It requests 
     cd ..
     python -m aetherforge.web
 
-Open http://127.0.0.1:8765. The workbench runs offline expression synthesis and inspects exported project reports. Live model selection and project execution are CLI-only. Frontend dependencies require a one-time npm install; the Python engine has no third-party dependencies.
+Open http://127.0.0.1:8765. The workbench runs offline expression synthesis, typed optimization, and inspects exported project reports. Model execution and scoped repository repair can be explicitly enabled by the operator at startup. Frontend dependencies require a one-time npm install; the Python engine has no third-party dependencies.
 
 For comparative project synthesis, add --candidates 2 (up to 4). Candidates are evaluated on training cases, duplicates are skipped, and viable candidates are selected by AST node count, source bytes and deterministic hash. Held-out cases are evaluated only for the selected candidate. AST size is a structural proxy, not a performance or novelty score.
 
@@ -78,3 +78,19 @@ The loopback workbench can also operate the model-driven Python project and repo
     python -m aetherforge.web --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_MODEL
 
 Add --repo-root YOUR_ROOT --allow main.py to enable scoped repair. The browser cannot choose filesystem roots, provider URLs or arbitrary commands. The server operator controls these at launch. A trusted preloaded Docker image is required. Model mode is disabled by default.
+
+## Release candidate qualification
+
+The 1.0.0rc1 implementation includes all twelve expansion campaigns within the documented typed-function and Python project contracts. The original source remains in archive/. See docs/QUALIFICATION.md for acceptance mapping. CI runs all unit tests, real Docker isolation, frontend compilation, cross-language differential execution and SMT checks. It also exports a rechecked optimization evidence bundle.
+
+For a real local model and Docker daemon, run:
+
+    python -m aetherforge.live_qualification --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_MODEL --out live-evidence.json
+
+This invokes the actual configured model and checks held-out cases. No provider is contacted by normal offline CI.
+
+For native CUDA compile and device execution on an RTX 4060 (compute capability 8.9):
+
+    python -m tests.cuda_device --arch sm_89
+
+Pass --compile-only for a compiler-equipped CPU-only machine. The normal CI host-semantics test does not substitute for this native GPU test.

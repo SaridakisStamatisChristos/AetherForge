@@ -57,3 +57,10 @@ jobs:
         working-directory: web
       - run: python -m tests.portable_toolchains
       - run: python -m aetherforge.advanced examples/typed.json --out .forge/advanced --benchmark
+      - run: python -m aetherforge.recheck .forge/advanced
+      - uses: actions/upload-artifact@v4
+        with:
+          name: advanced-evidence
+          path: .forge/advanced/
+          include-hidden-files: true
+          if-no-files-found: error
