@@ -12,6 +12,9 @@ def optimize(c,generations=20,population=16,seed=0,memory=None,providers=()):
     recalled=memory.retrieve(c) if memory else []
     seeds=[n for _,_,n in recalled]
     proposals=[]
+    from .symbolic import discover
+    symbolic=discover(c)
+    if symbolic['status']=='equivalent':seeds.append(c.candidate(symbolic['candidate']))
     for label,p in providers:
         try:
             raw=p.generate(json.dumps({"task":"Return a typed equivalent IR as {candidate: node}. Preserve width, sorts and total semantics.","contract":c.data()}))
@@ -19,6 +22,7 @@ def optimize(c,generations=20,population=16,seed=0,memory=None,providers=()):
         except (ValueError,TypeError,KeyError,RecursionError,OSError) as exc: proposals.append({"provider":label,"error":type(exc).__name__})
     result=evolve(c,generations,population,seed,seeds=seeds)
     n=c.candidate(result["candidate"])
+    result["symbolic"]=symbolic
     result["graph"]=graph(n); result["recalled"]=[{"score":s,"id":key} for s,key,_ in recalled];result["providers"]=proposals
     if memory and result["proof"]["status"]=="equivalent": result["motif_id"]=memory.retain(c,n)
     return result
@@ -45,7 +49,11 @@ def main(argv=None):
     if a.benchmark:
         from .measure import benchmark
         r["benchmark"]=benchmark(c,n,seed=a.seed)
-    for lang in a.languages: (a.out/("target."+EXT[lang])).write_text(emit(c,n,lang),encoding="utf-8")
+    import hashlib
+    r["artifacts"]={}
+    for lang in a.languages:
+        name="target."+EXT[lang]; data=emit(c,n,lang).encode("utf-8")
+        (a.out/name).write_bytes(data);r["artifacts"][name]=hashlib.sha256(data).hexdigest()
     (a.out/"evidence.json").write_text(json.dumps(r,ensure_ascii=False,indent=2),encoding="utf-8")
     (a.out/"contract.json").write_text(json.dumps(c.data(),indent=2),encoding="utf-8")
     print(json.dumps({"before":r["reference_nodes"],"after":r["candidate_nodes"],"proof":r["proof"]["status"]}))

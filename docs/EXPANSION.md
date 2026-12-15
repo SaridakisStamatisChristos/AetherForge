@@ -23,3 +23,5 @@ K: read-only repository AST index, explicit edit allowlist, isolated evaluation 
 L: local React optimizer and previous synthesis/report workbench.
 
 These are deliberately bounded implementations, not claims of arbitrary software synthesis or formal verification of arbitrary programs. CUDA host semantics and actual GPU device execution are distinct. Live LLM generation depends on the configured model. CI results must be checked at the exact commit.
+
+Additional integration: text-to-typed contract compiler, optional model proposal requiring review, semantic-signature enumeration across complete small domains, proof-gated symbolic/evolutionary hybrid, source digest manifest and independent exported-bundle rechecker.

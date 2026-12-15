@@ -62,3 +62,11 @@ For existing Python CLI repositories:
 This snapshots up to 30 Python files, indexes declarations/imports, sends only allowlisted source and index metadata, tests a candidate snapshot in Docker, and exports a patch without modifying the repository. Review and apply manually. Non-Python resources, dependencies and arbitrary build systems are outside this adapter.
 
 See docs/EXPANSION.md for the twelve-campaign implementation map. CI compiles and executes a deterministic multi-language corpus; the CUDA host-syntax check is not device qualification.
+
+### Explicit textual contracts and independent bundle verification
+
+    python -m aetherforge.dsl --width 4 --variables '{"a":"bv","b":"bv"}' --expression '(a ^ 0) + b' --out contract.json
+    python -m aetherforge.advanced contract.json --out .forge/optimized
+    python -m aetherforge.recheck .forge/optimized
+
+A bounded semantic-signature enumerator synthesizes expressions on complete small finite domains; its verified result seeds the evolutionary population. Larger domains use evolutionary proposals plus SMT when available. Model-based natural-language contract proposals are explicitly marked as requiring specification review; a proof of implementation equivalence cannot establish that an inferred contract captures human intent. Bundle rechecking regenerates all source files and reruns the equivalence gate.
