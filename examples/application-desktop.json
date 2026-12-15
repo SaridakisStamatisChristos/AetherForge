@@ -1,0 +1,54 @@
+{
+  "goal": "Tkinter desktop utility that doubles an integer.",
+  "profile": "desktop-tk",
+  "requirements": [
+    "Named .entry, .submit, .result widgets",
+    "Button doubles the entered integer"
+  ],
+  "training": [
+    {
+      "label": "positive",
+      "input": [
+        {
+          "action": "fill",
+          "selector": ".entry",
+          "value": "3"
+        },
+        {
+          "action": "click",
+          "selector": ".submit"
+        },
+        {
+          "action": "text",
+          "selector": ".result"
+        }
+      ],
+      "expected": [
+        "6"
+      ]
+    }
+  ],
+  "holdout": [
+    {
+      "label": "negative",
+      "input": [
+        {
+          "action": "fill",
+          "selector": ".entry",
+          "value": "-5"
+        },
+        {
+          "action": "click",
+          "selector": ".submit"
+        },
+        {
+          "action": "text",
+          "selector": ".result"
+        }
+      ],
+      "expected": [
+        "-10"
+      ]
+    }
+  ]
+}

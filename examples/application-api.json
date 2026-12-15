@@ -1,0 +1,99 @@
+{
+  "goal": "A stateful notes REST API with a SQLite backing database.",
+  "profile": "python-db",
+  "requirements": [
+    "Create notes via POST /notes",
+    "List persisted notes via GET /notes",
+    "Use SQLite and preserve notes across requests"
+  ],
+  "training": [
+    {
+      "label": "create then list",
+      "input": [
+        {
+          "method": "POST",
+          "path": "/notes",
+          "body": {
+            "text": "hello"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/notes"
+        }
+      ],
+      "expected": [
+        {
+          "status": 201,
+          "body": {
+            "id": 1,
+            "text": "hello"
+          }
+        },
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "text": "hello"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "holdout": [
+    {
+      "label": "two independent notes",
+      "input": [
+        {
+          "method": "POST",
+          "path": "/notes",
+          "body": {
+            "text": "alpha"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/notes",
+          "body": {
+            "text": "beta"
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/notes"
+        }
+      ],
+      "expected": [
+        {
+          "status": 201,
+          "body": {
+            "id": 1,
+            "text": "alpha"
+          }
+        },
+        {
+          "status": 201,
+          "body": {
+            "id": 2,
+            "text": "beta"
+          }
+        },
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": 1,
+              "text": "alpha"
+            },
+            {
+              "id": 2,
+              "text": "beta"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
