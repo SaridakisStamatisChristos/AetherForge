@@ -1,0 +1,27 @@
+{
+  "goal": "A CLI that reads a JSON array of integers and prints the sum as a decimal integer followed by a newline. Separate parsing and calculation into modules.",
+  "examples": [
+    {
+      "stdin": "[1,2,3]\n",
+      "stdout": "6\n"
+    },
+    {
+      "stdin": "[]\n",
+      "stdout": "0\n"
+    },
+    {
+      "stdin": "[-2,1]\n",
+      "stdout": "-1\n"
+    }
+  ],
+  "holdout": [
+    {
+      "stdin": "[100,200,-50]\n",
+      "stdout": "250\n"
+    },
+    {
+      "stdin": "[-7,-8]\n",
+      "stdout": "-15\n"
+    }
+  ]
+}
