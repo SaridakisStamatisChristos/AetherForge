@@ -15,6 +15,15 @@ class DockerRunner:
             raise ValueError("invalid runner bounds")
         self.image,self.timeout,self.output_limit=image,timeout,output_limit
     def run(self,root,stdin):
+        return self.run_toolchain(root,stdin,"python",("-B","/workspace/main.py"))
+
+    def run_toolchain(self,root,stdin,entrypoint,command,memory_mb=128,tmp_mb=16,executable_tmp=False):
+        # Only trusted local adapters call this method. Never pass model-selected
+        # entrypoints, Docker flags, host paths or command strings.
+        if not isinstance(entrypoint,str) or not entrypoint or not isinstance(command,(list,tuple)) or any(not isinstance(x,str) or "\\x00" in x for x in command):
+            raise ValueError("invalid toolchain command")
+        if type(memory_mb) is not int or not 128<=memory_mb<=2048 or type(tmp_mb) is not int or not 16<=tmp_mb<=1024:
+            raise ValueError("invalid toolchain resource bounds")
         docker=shutil.which("docker")
         if not docker: return {"status":"unavailable","stderr":"Docker not installed"}
         root=Path(root).resolve()
@@ -22,12 +31,12 @@ class DockerRunner:
         name="aetherforge-"+uuid.uuid4().hex
         args=[docker,"run","--pull=never","--name",name,"-i","--network=none",
               "--read-only","--cap-drop=ALL","--security-opt=no-new-privileges",
-              "--pids-limit=64","--memory=128m","--memory-swap=128m","--cpus=1",
+              "--pids-limit=128","--memory="+str(memory_mb)+"m","--memory-swap="+str(memory_mb)+"m","--cpus=1",
               "--user=65534:65534","--log-driver=none",
-              "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m",
+              "--tmpfs=/tmp:rw,"+("exec" if executable_tmp else "noexec")+",nosuid,nodev,size="+str(tmp_mb)+"m,mode=1777",
               "--mount","type=bind,source="+str(root)+",target=/workspace,readonly",
-              "--workdir=/workspace", "--env=PYTHONDONTWRITEBYTECODE=1",
-              "--entrypoint=python",self.image,"-B","/workspace/main.py"]
+              "--workdir=/workspace", "--env=PYTHONDONTWRITEBYTECODE=1","--env=HOME=/tmp",
+              "--entrypoint="+entrypoint,self.image,*command]
         # tempfile directories are created mode 0700. Docker's nonroot UID needs traverse permission.
         # The source contains generated files only; use a private parent or trusted local account.
         # Project evaluator supplies an ephemeral, readable source tree.

@@ -1,0 +1,59 @@
+"""Trusted runtime profiles: model output cannot choose images or execution commands."""
+from dataclasses import dataclass
+import re
+
+@dataclass(frozen=True)
+class Profile:
+    id:str
+    image:str
+    entrypoint:str
+    command:tuple[str,...]
+    required:tuple[str,...]
+    kind:str
+    instructions:str
+    memory:int=512
+    tmp:int=256
+    executable:bool=False
+    def validate_case(self,inp,expected):
+        if self.kind=="stdio":
+            if not isinstance(inp,str) or not isinstance(expected,str):raise ValueError("stdio expects strings")
+        elif self.kind=="http":
+            if not isinstance(inp,list) or not 1<=len(inp)<=12 or not isinstance(expected,list) or len(expected)!=len(inp):raise ValueError("HTTP scenario length mismatch")
+            for req,res in zip(inp,expected):
+                if not isinstance(req,dict) or not {"method","path"}<=req.keys() or not req.keys()<={"method","path","body","headers"}:raise ValueError("invalid HTTP request")
+                if req["method"] not in {"GET","POST","PUT","PATCH","DELETE","HEAD"}:raise ValueError("invalid HTTP method")
+                path=req["path"]
+                if not isinstance(path,str) or not path.startswith("/") or path.startswith("//") or any(ord(c)<33 or ord(c)>126 for c in path) or len(path)>2048:raise ValueError("invalid HTTP path")
+                if "headers" in req:
+                    if not isinstance(req["headers"],dict) or any(not isinstance(k,str) or k.lower() not in {"content-type","accept","if-match","if-none-match","authorization"} or not isinstance(v,str) or any(ord(c)<32 or ord(c)>126 for c in v) for k,v in req["headers"].items()):raise ValueError("invalid HTTP headers")
+                if not isinstance(res,dict) or set(res)!={"status","body"} or type(res["status"]) is not int or not 100<=res["status"]<=599:raise ValueError("invalid expected HTTP response")
+        elif self.kind in {"browser","desktop"}:
+            if not isinstance(inp,list) or not 1<=len(inp)<=24 or not isinstance(expected,list):raise ValueError("invalid UI scenario")
+            reads=0
+            for action in inp:
+                if not isinstance(action,dict) or not isinstance(action.get("action"),str):raise ValueError("invalid UI action")
+                op=action["action"]
+                allowed={"fill","click","text","value"} if self.kind=="browser" else {"fill","click","text","value"}
+                if op not in allowed or set(action)!=({"action","selector","value"} if op=="fill" else {"action","selector"}):raise ValueError("invalid UI action fields")
+                if not isinstance(action["selector"],str) or not 1<=len(action["selector"])<=160 or any(ord(c)<32 for c in action["selector"]):raise ValueError("invalid selector")
+                if op=="fill" and not isinstance(action["value"],str):raise ValueError("invalid fill")
+                if op in {"text","value"}:reads+=1
+            if len(expected)!=reads or not reads or any(not isinstance(x,str) for x in expected):raise ValueError("UI expectations must match read actions")
+        else:raise ValueError("unsupported profile test kind")
+
+PROFILES={}
+def register(id,image,entrypoint,command,required,kind,instructions,memory=512,tmp=256,executable=False):
+    PROFILES[id]=Profile(id,image,entrypoint,tuple(command),tuple(required),kind,instructions,memory,tmp,executable)
+
+register("python-cli","python:3.13-slim","python",("-B","/workspace/main.py"),("main.py",),"stdio","Python CLI entry main.py. Use standard library and read stdin; exact stdout.")
+register("node-cli","node:22-bookworm","node",("/workspace/main.mjs",),("main.mjs",),"stdio","Node ES modules; entry main.mjs. Use built-in modules, read stdin, write stdout.")
+register("c-native","gcc:14","/bin/sh",("-c","cc -std=c17 -O2 -Wall -Wextra -I/workspace -o /tmp/app /workspace/main.c /workspace/src/*.c && exec /tmp/app"),("main.c",),"stdio","C17 entry main.c; put additional C sources in src/. At least one src/*.c file is required (can be an empty module). Headers in root. No external dependencies.",1024,256,True)
+register("cpp-native","gcc:14","/bin/sh",("-c","c++ -std=c++20 -O2 -Wall -Wextra -I/workspace -o /tmp/app /workspace/main.cpp /workspace/src/*.cpp && exec /tmp/app"),("main.cpp",),"stdio","C++20 entry main.cpp; at least one src/*.cpp module. Headers in root, standard library only.",1024,256,True)
+register("rust-native","rust:1.85","/bin/sh",("-c","rustc --edition=2021 -O /workspace/main.rs -o /tmp/app && exec /tmp/app"),("main.rs",),"stdio","Rust entry main.rs, local mod files and standard library only.",1024,256,True)
+register("go-native","golang:1.23","/bin/sh",("-c","GOCACHE=/tmp/cache GOPATH=/tmp/go GOPROXY=off GOSUMDB=off CGO_ENABLED=0 go build -o /tmp/app . && exec /tmp/app"),("main.go","go.mod"),"stdio","Go module with main package, local source modules and standard library only. Go 1.23.",1536,768,True)
+register("python-api","python:3.13-slim","python",("-B","/workspace/forge_harness/http_driver.py","python"),("server.py",),"http","HTTP API entry server.py listens 127.0.0.1:8080, standard library, JSON or text response.")
+register("python-db","python:3.13-slim","python",("-B","/workspace/forge_harness/http_driver.py","python"),("server.py","schema.sql"),"http","Stateful HTTP database service; server.py listens on 127.0.0.1:8080; SQLite file under /tmp, apply schema.sql, support persistence across requests in a scenario.")
+register("python-distributed","python:3.13-slim","python",("-B","/workspace/forge_harness/http_driver.py","distributed"),("server.py","worker.py"),"http","Two independent processes: worker.py on 127.0.0.1:8081 and server.py on :8080. Server communicates with worker over loopback. Python standard library.")
+register("node-api","node:22-bookworm","node",("/workspace/forge_harness/http_driver.mjs",),("server.mjs",),"http","Node HTTP API on 127.0.0.1:8080; built-in modules only; server.mjs.")
+register("web-fullstack","aetherforge/browser:1","node",("/workspace/forge_harness/browser_driver.mjs",),("server.mjs","public/index.html"),"browser","Full-stack Node server.mjs on 127.0.0.1:8080 serves public/index.html and APIs. Vanilla JS or operator-preloaded dependencies. Browser actions use CSS selectors; return visible text or input values.",1536,512,True)
+register("desktop-tk","aetherforge/desktop:1","/bin/sh",("-c","Xvfb :99 -screen 0 1024x768x24 -nolisten tcp -ac >/tmp/xvfb.log 2>&1 & export DISPLAY=:99; sleep 1; exec python3 -B /workspace/forge_harness/desktop_driver.py"),("app.py",),"desktop","Python Tkinter desktop app.py exposes create_app(root); use explicit widget names (e.g. .entry, .submit, .result). Driver fills entries, invokes buttons and reads text or values. Do not start mainloop in create_app.",768,256,True)
