@@ -1,0 +1,35 @@
+{
+  "width": 4,
+  "variables": {
+    "a": "bv",
+    "b": "bv"
+  },
+  "result": "bv",
+  "reference": {
+    "op": "add",
+    "sort": "bv",
+    "args": [
+      {
+        "op": "xor",
+        "sort": "bv",
+        "args": [
+          {
+            "op": "var",
+            "sort": "bv",
+            "value": "a"
+          },
+          {
+            "op": "const",
+            "sort": "bv",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "op": "var",
+        "sort": "bv",
+        "value": "b"
+      }
+    ]
+  }
+}
