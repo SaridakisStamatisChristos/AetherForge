@@ -14,3 +14,6 @@ aetherforge = "aetherforge.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["aetherforge*"]
+
+[tool.setuptools.package-data]
+"aetherforge.studio_harness" = ["*.mjs"]
