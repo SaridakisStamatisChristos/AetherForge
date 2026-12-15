@@ -4,7 +4,7 @@ import net from "node:net";
 import {setTimeout as delay} from "node:timers/promises";
 const chunks=[];for await(const chunk of process.stdin)chunks.push(chunk);
 const requests=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-const server=spawn(process.execPath,["/workspace/server.mjs"],{stdio:["ignore","ignore","inherit"]});
+const server=spawn(process.execPath,["server.mjs"],{stdio:["ignore","ignore","inherit"]});
 async function ready(){
  for(let i=0;i<150;i++){
    if(server.exitCode!==null)throw Error("server exited");

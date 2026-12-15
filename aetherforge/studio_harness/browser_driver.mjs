@@ -3,7 +3,7 @@ import {chromium} from "/opt/forge/node_modules/playwright/index.mjs";
 import {setTimeout as delay} from "node:timers/promises";
 const chunks=[];for await(const chunk of process.stdin)chunks.push(chunk);
 const actions=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-const server=spawn(process.execPath,["/workspace/server.mjs"],{stdio:["ignore","ignore","inherit"]});
+const server=spawn(process.execPath,["server.mjs"],{stdio:["ignore","ignore","inherit"]});
 let browser;
 try{
  let ready=false;

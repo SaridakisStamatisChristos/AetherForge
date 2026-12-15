@@ -30,7 +30,7 @@ class StudioTests(unittest.TestCase):
         for d in [{"A/a.py":"", "a/b.py":""},{"a.py":"", "a.py/x.py":""}]:
             with self.assertRaises(ValueError):source_tree(d)
     def test_profile_contracts(self):
-        self.assertEqual(len(PROFILES),12)
+        self.assertEqual(len(PROFILES),18)
         for file in ("application-api.json","application-web.json","application-desktop.json"):
             ApplicationSpec.load(json.loads((Path("examples")/file).read_text()),PROFILES)
         d=contract().data();d["holdout"][0]["input"]="a"

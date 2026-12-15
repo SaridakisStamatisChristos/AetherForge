@@ -75,11 +75,15 @@ jobs:
           - group: native-c
             profiles: c-native cpp-native
           - group: native-rust
-            profiles: rust-native
+            profiles: rust-native rust-cargo
           - group: native-go
             profiles: go-native
           - group: browser
-            profiles: web-fullstack
+            profiles: web-fullstack react-fullstack express
+          - group: python-frameworks
+            profiles: fastapi flask
+          - group: cmake
+            profiles: cmake-native
           - group: desktop
             profiles: desktop-tk
     steps:
@@ -97,6 +101,10 @@ jobs:
         run: docker pull golang:1.23
       - if: matrix.group == 'browser'
         run: docker build -f studio-images/browser.Dockerfile -t aetherforge/browser:1 studio-images
+      - if: matrix.group == 'python-frameworks'
+        run: docker build -f studio-images/python-web.Dockerfile -t aetherforge/python-web:1 studio-images
+      - if: matrix.group == 'cmake'
+        run: docker build -f studio-images/native.Dockerfile -t aetherforge/native:1 studio-images
       - if: matrix.group == 'desktop'
         run: docker build -f studio-images/desktop.Dockerfile -t aetherforge/desktop:1 studio-images
       - run: python -m tests.studio_qualification ${{ matrix.profiles }} --out .forge/application-evidence

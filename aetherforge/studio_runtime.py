@@ -7,7 +7,7 @@ from .runner import DockerRunner
 from .studio_contract import write_tree,canonical,source_tree
 from .studio_profiles import PROFILES
 
-DRIVERS={"python-api":"http_driver.py","python-db":"http_driver.py","python-distributed":"http_driver.py","node-api":"http_driver.mjs","web-fullstack":"browser_driver.mjs","desktop-tk":"desktop_driver.py"}
+DRIVERS={"python-api":"http_driver.py","python-db":"http_driver.py","python-distributed":"http_driver.py","node-api":"http_driver.mjs","web-fullstack":"browser_driver.mjs","desktop-tk":"desktop_driver.py","fastapi":"http_driver.py","flask":"http_driver.py","express":"http_driver.mjs","react-fullstack":"browser_driver.mjs"}
 
 class ApplicationRunner:
     def __init__(self,profiles=None,timeout=60,runner_factory=DockerRunner):

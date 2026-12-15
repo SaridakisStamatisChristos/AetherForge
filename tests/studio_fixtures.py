@@ -84,7 +84,7 @@ def create_app(root):
 """
 
 def fixtures():
-    return {
+    fs={
      "python-cli":stdio("python-cli",{"main.py":"import sys\nsys.stdout.write(sys.stdin.read())\n"}),
      "node-cli":stdio("node-cli",{"main.mjs":"process.stdin.pipe(process.stdout);\n"}),
      "c-native":stdio("c-native",{"main.c":"#include <stdio.h>\nint main(void){int c;while((c=getchar())!=EOF)putchar(c);return 0;}\n","src/module.c":"int forge_unused(void){return 0;}\n"}),
@@ -98,3 +98,44 @@ def fixtures():
      "web-fullstack":example("application-web.json",{"server.mjs":WEB_SERVER,"public/index.html":WEB_PAGE}),
      "desktop-tk":example("application-desktop.json",{"app.py":DESKTOP})
     }
+
+    fastapi="""from fastapi import FastAPI
+import uvicorn
+app=FastAPI()
+@app.get('/value')
+def get(q:str):return {'value':q}
+if __name__=='__main__':uvicorn.run(app,host='127.0.0.1',port=8080,log_level='warning')
+"""
+    flask="""from flask import Flask,request
+app=Flask(__name__)
+@app.get('/value')
+def get():return {'value':request.args['q']}
+if __name__=='__main__':app.run(host='127.0.0.1',port=8080,use_reloader=False)
+"""
+    express="""import express from 'express';
+const app=express();app.get('/value',(req,res)=>res.json({value:req.query.q}));
+app.listen(8080,'127.0.0.1');
+"""
+    react="""import React,{useState} from 'react';
+export default function App(){
+ const [a,A]=useState(''),[b,B]=useState(''),[result,R]=useState(null);
+ async function add(){const q=new URLSearchParams({a,b});const r=await fetch('/sum?'+q);R((await r.json()).result)}
+ return <><input id="a" value={a} onChange={e=>A(e.target.value)}/><input id="b" value={b} onChange={e=>B(e.target.value)}/><button id="add" onClick={add}>Add</button><div id="result" data-ready={result!==null?'true':'false'}>{result}</div></>
+}
+"""
+    react_server="""import express from 'express';
+import path from 'node:path';
+const app=express();
+app.get('/sum',(req,res)=>res.json({result:Number(req.query.a)+Number(req.query.b)}));
+app.use(express.static(path.resolve('dist')));
+app.listen(8080,'127.0.0.1');
+"""
+    fs["fastapi"]=http("fastapi",{"server.py":fastapi,"requirements.txt":"fastapi==0.115.12\nuvicorn==0.34.2\n"},lambda q:{"value":q})
+    fs["flask"]=http("flask",{"server.py":flask,"requirements.txt":"Flask==3.1.0\n"},lambda q:{"value":q})
+    fs["express"]=http("express",{"server.mjs":express,"package.json":'{"type":"module","dependencies":{"express":"5.1.0"}}'},lambda q:{"value":q})
+    base,_=fs["web-fullstack"]
+    d=base.data();d["profile"]="react-fullstack"
+    fs["react-fullstack"]=(ApplicationSpec.load(d,PROFILES),{"server.mjs":react_server,"package.json":'{"type":"module","dependencies":{"react":"19.1.0","react-dom":"19.1.0","vite":"6.3.6","express":"5.1.0"}}',"index.html":'<!doctype html><html><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>',"src/App.jsx":react,"src/main.jsx":"import React from 'react';import {createRoot} from 'react-dom/client';import App from './App.jsx';createRoot(document.getElementById('root')).render(<App/>);"})
+    fs["rust-cargo"]=stdio("rust-cargo",{"Cargo.toml":'[package]\nname="forge_app"\nversion="0.1.0"\nedition="2021"\n',"Cargo.lock":'version = 4\n\n[[package]]\nname = "forge_app"\nversion = "0.1.0"\n',"src/main.rs":fs["rust-native"][1]["main.rs"]})
+    fs["cmake-native"]=stdio("cmake-native",{"CMakeLists.txt":"cmake_minimum_required(VERSION 3.16)\nproject(ForgeFixture LANGUAGES CXX)\nadd_executable(forge_app main.cpp)\n","main.cpp":fs["cpp-native"][1]["main.cpp"]})
+    return fs
