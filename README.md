@@ -70,3 +70,11 @@ See docs/EXPANSION.md for the twelve-campaign implementation map. CI compiles an
     python -m aetherforge.recheck .forge/optimized
 
 A bounded semantic-signature enumerator synthesizes expressions on complete small finite domains; its verified result seeds the evolutionary population. Larger domains use evolutionary proposals plus SMT when available. Model-based natural-language contract proposals are explicitly marked as requiring specification review; a proof of implementation equivalence cannot establish that an inferred contract captures human intent. Bundle rechecking regenerates all source files and reruns the equivalence gate.
+
+### Workstation project and repository mode
+
+The loopback workbench can also operate the model-driven Python project and repository paths:
+
+    python -m aetherforge.web --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_MODEL
+
+Add --repo-root YOUR_ROOT --allow main.py to enable scoped repair. The browser cannot choose filesystem roots, provider URLs or arbitrary commands. The server operator controls these at launch. A trusted preloaded Docker image is required. Model mode is disabled by default.

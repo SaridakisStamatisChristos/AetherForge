@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 
@@ -34,6 +34,36 @@ function Optimizer(){
  <label>Typed contract<textarea value={contract} disabled={busy} onChange={e=>setContract(e.target.value)}/></label>
  <div className="controls"><label>Target language <select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>{["python","c","cpp","rust","typescript","go","cuda","sql","wasm"].map(l=><option key={l}>{l}</option>)}</select></label><button disabled={busy} onClick={run}>{busy?"Optimizing…":"Optimize and verify"}</button></div>
  {error&&<p role="alert">{error}</p>}{result&&<><h3>Optimization evidence</h3><p>IR nodes: {String(result.reference_nodes)} → {String(result.candidate_nodes)}</p><pre>{String(result.source)}</pre><button onClick={()=>download("optimization.json",JSON.stringify(result,null,2))}>Export evidence</button><details><summary>Proof and search trace</summary><pre>{JSON.stringify(result,null,2)}</pre></details></>}</section>;
+}
+const projectSample={goal:"Read a JSON array of integers, print its sum followed by a newline.",examples:[{stdin:"[1,2,3]\n",stdout:"6\n"},{stdin:"[]\n",stdout:"0\n"}],holdout:[{stdin:"[-8,2]\n",stdout:"-6\n"}]};
+function ProjectStudio(){
+ const [caps,setCaps]=useState({project:false,repository:false});
+ const [spec,setSpec]=useState(JSON.stringify(projectSample,null,2));
+ const [mode,setMode]=useState("project");
+ const [rounds,setRounds]=useState(2);
+ const [candidates,setCandidates]=useState(2);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [report,setReport]=useState<Record<string,unknown>|null>(null);
+ useEffect(()=>{fetch("/api/capabilities").then(r=>r.json()).then(d=>setCaps({project:d.project===true,repository:d.repository===true})).catch(()=>{});},[]);
+ async function run(){
+   setBusy(true);setError("");setReport(null);
+   try{
+     const r=await fetch("/api/"+mode,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({spec:JSON.parse(spec),rounds,candidates})});
+     const data=await r.json();if(!r.ok)throw Error(JSON.stringify(data));setReport(data);
+   }catch(e){setError(String(e));}finally{setBusy(false);}
+ }
+ return <section><h2>Project and repository engineering</h2><p>Uses operator-configured models and isolated Docker execution. Repository mode proposes a scoped patch without editing the original.</p>
+ {!caps.project?<p>Disabled: launch the server with an explicit provider, endpoint and model to enable project generation.</p>:<>
+ <label>Mode <select value={mode} disabled={busy} onChange={e=>setMode(e.target.value)}><option value="project">New Python CLI project</option>{caps.repository&&<option value="repository">Repair configured repository</option>}</select></label>
+ <label>Independent I/O contract<textarea value={spec} disabled={busy} onChange={e=>setSpec(e.target.value)}/></label>
+ <div className="controls"><label>Repair rounds <input type="number" min={1} max={3} value={rounds} disabled={busy} onChange={e=>setRounds(Number(e.target.value))}/></label><label>Candidate count <input type="number" min={1} max={3} value={candidates} disabled={busy||mode==="repository"} onChange={e=>setCandidates(Number(e.target.value))}/></label><button disabled={busy||![1,2,3].includes(rounds)||![1,2,3].includes(candidates)} onClick={run}>{busy?"Generating and evaluating…":"Run isolated synthesis"}</button></div></>}
+ {error&&<p role="alert">{error}</p>}
+ {report&&<><h3>{report.accepted===true?"Accepted on supplied cases":"Not accepted"}</h3><button onClick={()=>download("project-evidence.json",JSON.stringify(report,null,2))}>Export report</button>
+ {typeof report.patch==="string"&&report.patch&&<><button onClick={()=>download("proposal.patch",String(report.patch))}>Export patch</button><pre>{report.patch}</pre></>}
+ {typeof report.files==="object"&&report.files!==null&&Object.entries(report.files).map(([name,value])=><details key={name}><summary>{name}</summary><pre>{String(value)}</pre></details>)}
+ <details><summary>Evidence</summary><pre>{JSON.stringify(report,null,2)}</pre></details></>}
+ </section>;
 }
 function App(){
  const [spec,setSpec]=useState(JSON.stringify(sample,null,2));
@@ -73,6 +103,6 @@ function App(){
  <button onClick={()=>download('evidence.json',JSON.stringify(report,null,2))}>Export report</button>
  {typeof report.source==='string'&&report.accepted&&<><h3>Generated Python</h3><pre>{report.source}</pre><button onClick={()=>download('solution.py',report.source!)}>Export source</button></>}
  {report.events.map((event,i)=><details key={i}><summary>{String(event.glyph??'')} {names[String(event.glyph)]??'Event'} · {i+1}</summary><pre>{JSON.stringify(event,null,2)}</pre></details>)}</section>}
- <Optimizer/></main>;
+ <Optimizer/><ProjectStudio/></main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

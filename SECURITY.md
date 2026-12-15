@@ -6,4 +6,4 @@ The Docker runner requires an already trusted local Docker daemon and preloaded 
 
 Independent stdout expectations are retained by the host and never passed to the model as holdout data. They establish finite-case agreement only. Do not treat generated source or imported evidence as authenticated or safe. Review code before deployment.
 
-Provider endpoints are explicitly selected by the operator. Remote HTTPS providers receive training examples, goals and training feedback; keep sensitive data offline. Workbench binds only to loopback and has no arbitrary-code or provider endpoint.
+Provider endpoints are explicitly selected by the operator. Remote HTTPS providers receive training examples, goals and training feedback; keep sensitive data offline. Workbench binds only to loopback. Model-driven project execution is disabled by default; enabling it requires explicit operator-selected provider configuration. Repository patching additionally requires an operator-specified root and edit allowlist. Browser requests cannot override those settings. Generated code is executed only through the restricted Docker runner.
