@@ -28,7 +28,9 @@ def emit(c,node,language):
     def ex(t):
         op=t.op
         if op=="var": return (":"+names[t.atom]) if language=="sql" else names[t.atom]
-        if op=="const": return str(int(t.atom))+("n" if language=="typescript" else "")
+        if op=="const":
+            value=str(int(t.atom))
+            return {"typescript":value+"n","rust":value+"u64","c":value+"ULL","cpp":value+"ULL","cuda":value+"ULL","go":"literal("+value+")"}.get(language,value)
         a=[ex(x) for x in t.args]
         mask=str(m)+("n" if language=="typescript" else "")
         one="1n" if language=="typescript" else "1"
@@ -58,7 +60,7 @@ def emit(c,node,language):
         return "#include <stdint.h>\n"+prefix+"uint64_t target("+", ".join("uint64_t "+x for x in args)+") { return "+body+"; }\n"
     if language=="rust": return "pub fn target("+", ".join(x+": u64" for x in args)+") -> u64 { "+body+" }\n"
     if language=="typescript": return "export function target("+", ".join(x+": bigint" for x in args)+"): bigint { return "+body+"; }\n"
-    if language=="go": return "package main\nfunc choose(b bool,a,c uint64) uint64 { if b { return a }; return c }\nfunc target("+", ".join(x+" uint64" for x in args)+") uint64 { return "+body+" }\n"
+    if language=="go": return "package main\nfunc literal(x uint64) uint64 { return x }\nfunc choose(b bool,a,c uint64) uint64 { if b { return a }; return c }\nfunc target("+", ".join(x+" uint64" for x in args)+") uint64 { return "+body+" }\n"
     return "SELECT "+body+" AS result;\n"
 
 EXT={"python":"py","c":"c","cpp":"cpp","rust":"rs","typescript":"ts","go":"go","cuda":"cu","sql":"sql","wasm":"wat"}

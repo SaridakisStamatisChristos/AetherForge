@@ -20,7 +20,7 @@ class DockerRunner:
         root=Path(root).resolve()
         if not root.is_dir() or "," in str(root): raise ValueError("invalid mount")
         name="aetherforge-"+uuid.uuid4().hex
-        args=[docker,"run","--rm","--pull=never","--name",name,"-i","--network=none",
+        args=[docker,"run","--pull=never","--name",name,"-i","--network=none",
               "--read-only","--cap-drop=ALL","--security-opt=no-new-privileges",
               "--pids-limit=64","--memory=128m","--memory-swap=128m","--cpus=1",
               "--user=65534:65534","--log-driver=none",
