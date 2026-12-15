@@ -19,3 +19,23 @@ jobs:
       - run: python -m aetherforge examples/distance.json --out .forge/ci
       - run: python -m unittest -v
         working-directory: .forge/ci
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: docker pull python:3.13-slim
+      - run: FORGE_DOCKER_TEST=1 python -m unittest discover -s tests -p test_project.py -v
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web

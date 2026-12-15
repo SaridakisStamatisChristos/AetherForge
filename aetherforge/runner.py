@@ -30,7 +30,7 @@ class DockerRunner:
               "--entrypoint=python",self.image,"-B","/workspace/main.py"]
         # tempfile directories are created mode 0700. Docker's nonroot UID needs traverse permission.
         # The source contains generated files only; use a private parent or trusted local account.
-        root.chmod(0o755)
+        # Project evaluator supplies an ephemeral, readable source tree.
         p=None
         buffers=[bytearray(),bytearray()]
         overflow=threading.Event()
@@ -72,8 +72,9 @@ class DockerRunner:
             if p is not None:
                 if p.poll() is None: p.kill(); p.wait()
                 try:
-                    cleanup=subprocess.run([docker,"rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
-                    # Nonzero is normal if --rm already removed it.
+                    cleanup=subprocess.run([docker,"rm","-f",name],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=10)
+                    if cleanup.returncode and b"No such container" not in cleanup.stderr:
+                        status="cleanup_error"
                 except (OSError,subprocess.TimeoutExpired): status="cleanup_error"
                 for stream in (p.stdin,p.stdout,p.stderr):
                     if stream and not stream.closed: stream.close()

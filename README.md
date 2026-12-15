@@ -19,8 +19,26 @@ Pass --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_M
 
 ## Evidence contract
 
-Stages 𝔓 𝔖 ℜ 𝔠 𝔳 𝔊 ♻ map to specification, semantic retrieval, analogy, search, case verification, measurable scoring and acceptance/refinement. Search budgets are finite. A failed holdout terminates rather than being fed back as training. Results establish finite case agreement, not proof, novelty, performance or general security. The generated Python function is ordinary Python and does not enforce the IR's bounded-intermediate policy outside tested inputs.
+Stages 𝔓 𝔖 ℜ 𝔠 𝔳 𝔊 ♻ map to specification, semantic retrieval, analogy, search, case verification, measurable scoring and acceptance/refinement. Search budgets are finite. A failed holdout terminates rather than being fed back as training. Results establish finite case agreement, not proof, novelty, performance or general security. Generated functions enforce the IR integer domain and intermediate bounds.
 
 ## Status
 
-Initial scope: integer functions of 1–4 arguments, explicit examples and holdout, finite grammar, optional model adapter, SQLite motif memory. General software projects, isolated execution and UI are separate work packages. See docs/CAMPAIGNS.md.
+Initial scope: integer functions of 1–4 arguments, explicit examples and holdout, finite grammar, optional model adapter, SQLite motif memory. General Python CLI projects, isolated execution and the React workbench are implemented; qualification is tracked separately. See docs/CAMPAIGNS.md.
+
+
+## Multi-file projects (optional model and Docker)
+
+    docker pull python:3.13-slim
+    python -m aetherforge.project_cli examples/project.json --out .forge/project --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_MODEL
+
+The project path accepts a goal and external stdin/stdout examples. It requests Python standard-library source modules, rejects malformed or unsafe paths, and executes each case in a fresh container with no network, read-only source, resource bounds, dropped capabilities and nonroot UID. No host fallback. Training failures can trigger repairs; holdout failures terminate. Use a trusted Docker installation and trusted preloaded image; a container is not a VM or proof of containment. Generated files may be malicious despite passing tests. Windows/macOS Docker compatibility is unqualified.
+
+## Local workbench
+
+    cd web
+    npm install
+    npm run build
+    cd ..
+    python -m aetherforge.web
+
+Open http://127.0.0.1:8765. The workbench runs offline expression synthesis and inspects exported project reports. Live model selection and project execution are CLI-only. Frontend dependencies require a one-time npm install; the Python engine has no third-party dependencies.

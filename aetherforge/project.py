@@ -69,6 +69,9 @@ def evaluate(files,cases,runner):
     with tempfile.TemporaryDirectory(prefix="forge-project-") as directory:
         root=Path(directory).resolve()
         write_files(root,files)
+        root.chmod(0o755)
+        for p in root.rglob('*'):
+            p.chmod(0o755 if p.is_dir() else 0o644)
         outcomes=[]
         for i,c in enumerate(cases):
             result=runner.run(root,c.stdin)

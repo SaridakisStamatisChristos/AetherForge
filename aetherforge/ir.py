@@ -118,3 +118,24 @@ class Spec:
                 out.append(Case(v, integer(row["output"])))
             return tuple(out)
         return cls(goal, function, variables, cases(d["examples"]), cases(d["holdout"]))
+
+
+def emit_python(spec,expr):
+    """Emit the same bounded intermediate semantics as the trusted IR."""
+    def emit(e):
+        if e.op in {"var","lit"}:
+            body=str(e.args[0])
+        else:
+            args=[emit(a) for a in e.args]
+            if e.op in {"min","max","abs"}:
+                body="_b."+e.op+"("+", ".join(args)+")"
+            else:
+                sym=next(k for k,v in SYMBOLS.items() if v==e.op)
+                body="("+args[0]+" "+sym+" "+args[1]+")"
+        return "_checked("+body+")"
+    return ("import builtins as _b\n\ndef _checked(x):\n"
+            "    if _b.type(x) is not _b.int or _b.abs(x) > 1000000000000:\n"
+            "        raise _b.ValueError('integer outside bounded domain')\n"
+            "    return x\n\ndef "+spec.function+"("+", ".join(spec.variables)+"):\n"
+            +"".join("    _checked("+v+")\n" for v in spec.variables)
+            +"    return "+emit(expr)+"\n")

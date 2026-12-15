@@ -64,6 +64,7 @@ class ProjectTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)
             (p/"main.py").write_text("import socket\ntry:\n    open('/workspace/x','w')\nexcept OSError:\n    print('readonly')\ntry:\n    socket.create_connection(('1.1.1.1',80),0.5)\nexcept OSError:\n    print('offline')\n")
+            p.chmod(0o755); (p/"main.py").chmod(0o644)
             r=DockerRunner(timeout=30).run(p,"")
             self.assertEqual(r["status"],"ok",r)
             self.assertEqual(r["stdout"],"readonly\noffline\n")

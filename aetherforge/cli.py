@@ -31,9 +31,9 @@ def main(argv=None):
         (args.out/"evidence.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         if result["accepted"]:
             (args.out/"solution.py").write_text(result["source"],encoding="utf-8")
-            tests="import unittest\nfrom solution import "+spec.function+"\n\nclass GeneratedCases(unittest.TestCase):\n"
+            tests="import unittest\nfrom solution import "+spec.function+" as _target\n\nclass GeneratedCases(unittest.TestCase):\n"
             for i,c in enumerate(spec.examples+spec.holdout):
-                tests+=f"    def test_case_{i}(self):\n        self.assertEqual({spec.function}(*{c.inputs!r}), {c.output!r})\n"
+                tests+=f"    def test_case_{i}(self):\n        self.assertEqual(_target(*{c.inputs!r}), {c.output!r})\n"
             (args.out/"test_solution.py").write_text(tests,encoding="utf-8")
             (args.out/"README.md").write_text("# Generated function\n\nRun python -m unittest -v in this directory. Finite case evidence, not a proof of general correctness.\n",encoding="utf-8")
         print(result["reason"])
