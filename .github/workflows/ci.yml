@@ -39,3 +39,21 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - run: sudo apt-get update && sudo apt-get install -y wabt z3
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - run: python -m tests.portable_toolchains
+      - run: python -m aetherforge.advanced examples/typed.json --out .forge/advanced --benchmark

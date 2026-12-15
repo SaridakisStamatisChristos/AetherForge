@@ -50,6 +50,8 @@ def evolve(c,generations=20,population=16,seed=0,proof_limit=65536,use_smt=True,
     best=c.reference
     evidence={"status":"equivalent","method":"identity"}
     trace=[]
+    checked=set()
+    proof_budget=32
     for generation in range(generations):
         pool={n.digest():n for n in bank}
         for _ in range(population*3):
@@ -67,7 +69,8 @@ def evolve(c,generations=20,population=16,seed=0,proof_limit=65536,use_smt=True,
                 pool[new.digest()]=new
         bank=sorted(pool.values(),key=score)[:population]
         for n in bank:
-            if score(n)[0] or n.size>=best.size: continue
+            if score(n)[0] or n.size>=best.size or n.digest() in checked or len(checked)>=proof_budget: continue
+            checked.add(n.digest())
             proof=prove(c,n,proof_limit,use_smt)
             trace.append({"generation":generation,"candidate":n.digest(),"nodes":n.size,"proof":proof})
             if proof["status"]=="equivalent": best,evidence=n,proof

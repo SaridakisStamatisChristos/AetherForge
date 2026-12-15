@@ -14,6 +14,27 @@ function download(name:string,data:string){
   const url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+const typedSample={width:4,variables:{a:"bv",b:"bv"},result:"bv",reference:{op:"add",sort:"bv",args:[{op:"xor",sort:"bv",args:[{op:"var",sort:"bv",value:"a"},{op:"const",sort:"bv",value:0}]},{op:"var",sort:"bv",value:"b"}]}};
+function Optimizer(){
+ const [contract,setContract]=useState(JSON.stringify(typedSample,null,2));
+ const [language,setLanguage]=useState("python");
+ const [result,setResult]=useState<Record<string,unknown>|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ async function run(){
+   setBusy(true);setError("");setResult(null);
+   try{
+     const response=await fetch("/api/optimize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contract:JSON.parse(contract),language})});
+     const data=await response.json();
+     if(!response.ok)throw Error(JSON.stringify(data));
+     setResult(data);
+   }catch(e){setError(String(e));}finally{setBusy(false);}
+ }
+ return <section><h2>Proof-gated evolutionary optimizer</h2><p>Optimize typed bitvector contracts. The local workbench uses exhaustive equivalence on domains up to 65,536 inputs.</p>
+ <label>Typed contract<textarea value={contract} disabled={busy} onChange={e=>setContract(e.target.value)}/></label>
+ <div className="controls"><label>Target language <select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>{["python","c","cpp","rust","typescript","go","cuda","sql","wasm"].map(l=><option key={l}>{l}</option>)}</select></label><button disabled={busy} onClick={run}>{busy?"Optimizing…":"Optimize and verify"}</button></div>
+ {error&&<p role="alert">{error}</p>}{result&&<><h3>Optimization evidence</h3><p>IR nodes: {String(result.reference_nodes)} → {String(result.candidate_nodes)}</p><pre>{String(result.source)}</pre><button onClick={()=>download("optimization.json",JSON.stringify(result,null,2))}>Export evidence</button><details><summary>Proof and search trace</summary><pre>{JSON.stringify(result,null,2)}</pre></details></>}</section>;
+}
 function App(){
  const [spec,setSpec]=useState(JSON.stringify(sample,null,2));
  const [budget,setBudget]=useState(20000);
@@ -52,6 +73,6 @@ function App(){
  <button onClick={()=>download('evidence.json',JSON.stringify(report,null,2))}>Export report</button>
  {typeof report.source==='string'&&report.accepted&&<><h3>Generated Python</h3><pre>{report.source}</pre><button onClick={()=>download('solution.py',report.source!)}>Export source</button></>}
  {report.events.map((event,i)=><details key={i}><summary>{String(event.glyph??'')} {names[String(event.glyph)]??'Event'} · {i+1}</summary><pre>{JSON.stringify(event,null,2)}</pre></details>)}</section>}
- </main>;
+ <Optimizer/></main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

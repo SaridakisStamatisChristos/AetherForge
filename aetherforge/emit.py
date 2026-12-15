@@ -11,6 +11,10 @@ def emit(c,node,language):
     w=c.width;m=(1<<w)-1
     if language=="wasm":
         def wat(t):
+            value=wat_inner(t)
+            if len(value)>200000: raise ValueError('emitted expression exceeds limit')
+            return value
+        def wat_inner(t):
             if t.op=="var": return "(local.get $"+names[t.atom]+")"
             if t.op=="const": return f"(i32.const {int(t.atom)})"
             a=[wat(x) for x in t.args]; op=t.op
@@ -26,6 +30,10 @@ def emit(c,node,language):
             return f"(i32.and {body} (i32.const {m}))" if op in {"add","sub","mul"} else body
         return "(module (func (export \"target\") "+" ".join(f"(param ${x} i32)" for x in args)+" (result i32) "+wat(n)+"))\n"
     def ex(t):
+        value=ex_inner(t)
+        if len(value)>200000: raise ValueError('emitted expression exceeds limit')
+        return value
+    def ex_inner(t):
         op=t.op
         if op=="var": return (":"+names[t.atom]) if language=="sql" else names[t.atom]
         if op=="const":

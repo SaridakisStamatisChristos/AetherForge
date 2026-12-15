@@ -46,3 +46,19 @@ Open http://127.0.0.1:8765. The workbench runs offline expression synthesis and 
 For comparative project synthesis, add --candidates 2 (up to 4). Candidates are evaluated on training cases, duplicates are skipped, and viable candidates are selected by AST node count, source bytes and deterministic hash. Held-out cases are evaluated only for the selected candidate. AST size is a structural proxy, not a performance or novelty score.
 
 The qualification suite includes an eight-task integer-function corpus, live loopback HTTP transport tests for both provider protocols (scripted responses), workbench API tests and Docker isolation checks. It does not establish accuracy of any particular LLM.
+
+## Typed evolutionary optimizer (offline)
+
+    python -m aetherforge.advanced examples/typed.json --out .forge/advanced --benchmark --memory .forge/verified.db
+
+The input contract specifies a total bitvector or Boolean reference function. Mutation and recombination seek smaller equivalent expressions; finite exhaustive verification or an installed Z3 executable gates promotion. Nine portable emitters lower the chosen IR. Boolean ABI values are 0/1; inputs must satisfy the contract. The optional benchmark measures generated Python versus the original IR's Python lowering, not an external SOTA baseline.
+
+For multi-model proposals pass --providers config.json, a list of 1–4 objects with label, endpoint, model, optional kind and key_env. No provider is needed for offline use.
+
+For existing Python CLI repositories:
+
+    python -m aetherforge.repository YOUR_ROOT examples/project.json --allow main.py --out .forge/patch --provider ollama --endpoint http://127.0.0.1:11434/api/chat --model YOUR_MODEL
+
+This snapshots up to 30 Python files, indexes declarations/imports, sends only allowlisted source and index metadata, tests a candidate snapshot in Docker, and exports a patch without modifying the repository. Review and apply manually. Non-Python resources, dependencies and arbitrary build systems are outside this adapter.
+
+See docs/EXPANSION.md for the twelve-campaign implementation map. CI compiles and executes a deterministic multi-language corpus; the CUDA host-syntax check is not device qualification.

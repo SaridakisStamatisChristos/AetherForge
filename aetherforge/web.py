@@ -42,7 +42,7 @@ def make_handler(root,port):
         def do_POST(self):
             if not self.valid_host() or self.headers.get("Origin")!=origin:
                 return self.reply(403,{"error":"invalid origin"})
-            if self.path!="/api/forge": return self.reply(404,{"error":"not found"})
+            if self.path not in {"/api/forge","/api/optimize"}: return self.reply(404,{"error":"not found"})
             if self.headers.get_content_type()!="application/json" or self.headers.get("Transfer-Encoding"):
                 return self.reply(415,{"error":"JSON body required"})
             try:
@@ -51,6 +51,19 @@ def make_handler(root,port):
                 raw=self.rfile.read(length)
                 if len(raw)!=length: raise ValueError("incomplete body")
                 d=json.loads(raw)
+                if self.path=="/api/optimize":
+                    from .typed import Contract
+                    from .advanced import optimize
+                    from .emit import emit,LANGUAGES
+                    if not isinstance(d,dict) or set(d)!={"contract","language"} or d["language"] not in LANGUAGES: raise ValueError("invalid optimization request")
+                    c=Contract.load(d["contract"])
+                    if c.width>8: raise ValueError("workbench optimization width <=8")
+                    from .typed import domain_size
+                    if domain_size(c)>65536: raise ValueError("workbench domain exceeds exhaustive limit")
+                    r=optimize(c,generations=4,population=8)
+                    r["source"]=emit(c,c.candidate(r["candidate"]),d["language"])
+                    r["language"]=d["language"]
+                    return self.reply(200,r)
                 if not isinstance(d,dict) or set(d)!={"spec","budget","max_size"}: raise ValueError("invalid request")
                 if type(d["budget"]) is not int or not 1<=d["budget"]<=20000: raise ValueError("workbench budget 1..20000")
                 r=forge(Spec.load(d["spec"]),budget=d["budget"],max_size=d["max_size"])
