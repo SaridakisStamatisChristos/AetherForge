@@ -1,0 +1,54 @@
+{
+  "goal": "absolute distance between integers",
+  "function": "distance",
+  "variables": [
+    "a",
+    "b"
+  ],
+  "examples": [
+    {
+      "inputs": [
+        3,
+        1
+      ],
+      "output": 2
+    },
+    {
+      "inputs": [
+        1,
+        4
+      ],
+      "output": 3
+    },
+    {
+      "inputs": [
+        0,
+        0
+      ],
+      "output": 0
+    },
+    {
+      "inputs": [
+        -3,
+        2
+      ],
+      "output": 5
+    }
+  ],
+  "holdout": [
+    {
+      "inputs": [
+        8,
+        -2
+      ],
+      "output": 10
+    },
+    {
+      "inputs": [
+        -8,
+        -2
+      ],
+      "output": 6
+    }
+  ]
+}
