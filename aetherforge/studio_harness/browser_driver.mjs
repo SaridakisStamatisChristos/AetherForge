@@ -27,6 +27,7 @@ try{
   const element=page.locator(a.selector);
   if(a.action==="fill")await element.fill(a.value);
   else if(a.action==="click")await element.click();
+  else if(a.action==="wait")await element.waitFor({state:"visible"});
   else if(a.action==="text")output.push(await element.innerText());
   else if(a.action==="value")output.push(await element.inputValue());
   else throw Error("invalid action");

@@ -33,7 +33,7 @@ class Profile:
             for action in inp:
                 if not isinstance(action,dict) or not isinstance(action.get("action"),str):raise ValueError("invalid UI action")
                 op=action["action"]
-                allowed={"fill","click","text","value"} if self.kind=="browser" else {"fill","click","text","value"}
+                allowed={"fill","click","text","value","wait"} if self.kind=="browser" else {"fill","click","text","value"}
                 if op not in allowed or set(action)!=({"action","selector","value"} if op=="fill" else {"action","selector"}):raise ValueError("invalid UI action fields")
                 if not isinstance(action["selector"],str) or not 1<=len(action["selector"])<=160 or any(ord(c)<32 for c in action["selector"]):raise ValueError("invalid selector")
                 if op=="fill" and not isinstance(action["value"],str):raise ValueError("invalid fill")
@@ -55,5 +55,5 @@ register("python-api","python:3.13-slim","python",("-B","/workspace/forge_harnes
 register("python-db","python:3.13-slim","python",("-B","/workspace/forge_harness/http_driver.py","python"),("server.py","schema.sql"),"http","Stateful HTTP database service; server.py listens on 127.0.0.1:8080; SQLite file under /tmp, apply schema.sql, support persistence across requests in a scenario.")
 register("python-distributed","python:3.13-slim","python",("-B","/workspace/forge_harness/http_driver.py","distributed"),("server.py","worker.py"),"http","Two independent processes: worker.py on 127.0.0.1:8081 and server.py on :8080. Server communicates with worker over loopback. Python standard library.")
 register("node-api","node:22-bookworm","node",("/workspace/forge_harness/http_driver.mjs",),("server.mjs",),"http","Node HTTP API on 127.0.0.1:8080; built-in modules only; server.mjs.")
-register("web-fullstack","aetherforge/browser:1","node",("/workspace/forge_harness/browser_driver.mjs",),("server.mjs","public/index.html"),"browser","Full-stack Node server.mjs on 127.0.0.1:8080 serves public/index.html and APIs. Vanilla JS or operator-preloaded dependencies. Browser actions use CSS selectors; return visible text or input values.",1536,512,True)
+register("web-fullstack","aetherforge/browser:1","node",("/workspace/forge_harness/browser_driver.mjs",),("server.mjs","public/index.html"),"browser","Full-stack Node server.mjs on 127.0.0.1:8080 serves public/index.html and APIs. Vanilla JS or operator-preloaded dependencies. Browser actions use CSS selectors; wait for visible selectors when requested; return visible text or input values.",1536,512,True)
 register("desktop-tk","aetherforge/desktop:1","/bin/sh",("-c","Xvfb :99 -screen 0 1024x768x24 -nolisten tcp -ac >/tmp/xvfb.log 2>&1 & export DISPLAY=:99; sleep 1; exec python3 -B /workspace/forge_harness/desktop_driver.py"),("app.py",),"desktop","Python Tkinter desktop app.py exposes create_app(root); use explicit widget names (e.g. .entry, .submit, .result). Driver fills entries, invokes buttons and reads text or values. Do not start mainloop in create_app.",768,256,True)
