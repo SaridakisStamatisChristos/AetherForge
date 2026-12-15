@@ -1,0 +1,117 @@
+name: Forge qualification
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python -m aetherforge examples/distance.json --out .forge/ci
+      - run: python -m unittest -v
+        working-directory: .forge/ci
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: docker pull python:3.13-slim
+      - run: FORGE_DOCKER_TEST=1 python -m unittest discover -s tests -p test_project.py -v
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - run: sudo apt-get update && sudo apt-get install -y wabt z3
+      - run: npm install --ignore-scripts --no-audit --no-fund
+        working-directory: web
+      - run: python -m tests.portable_toolchains
+      - run: python -m aetherforge.advanced examples/typed.json --out .forge/advanced --benchmark
+      - run: python -m aetherforge.recheck .forge/advanced
+      - uses: actions/upload-artifact@v4
+        with:
+          name: advanced-evidence
+          path: .forge/advanced/
+          include-hidden-files: true
+          if-no-files-found: error
+  applications:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: services
+            profiles: python-cli python-api python-db python-distributed node-cli node-api
+          - group: native-c
+            profiles: c-native cpp-native
+          - group: native-rust
+            profiles: rust-native rust-cargo
+          - group: native-go
+            profiles: go-native
+          - group: browser
+            profiles: web-fullstack react-fullstack express
+          - group: python-frameworks
+            profiles: fastapi flask
+          - group: cmake
+            profiles: cmake-native
+          - group: desktop
+            profiles: desktop-tk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: matrix.group == 'services'
+        run: docker pull python:3.13-slim && docker pull node:22-bookworm
+      - if: matrix.group == 'native-c'
+        run: docker pull gcc:14
+      - if: matrix.group == 'native-rust'
+        run: docker pull rust:1.85
+      - if: matrix.group == 'native-go'
+        run: docker pull golang:1.23
+      - if: matrix.group == 'browser'
+        run: docker build -f studio-images/browser.Dockerfile -t aetherforge/browser:1 studio-images
+      - if: matrix.group == 'python-frameworks'
+        run: docker build -f studio-images/python-web.Dockerfile -t aetherforge/python-web:1 studio-images
+      - if: matrix.group == 'cmake'
+        run: docker build -f studio-images/native.Dockerfile -t aetherforge/native:1 studio-images
+      - if: matrix.group == 'desktop'
+        run: docker build -f studio-images/desktop.Dockerfile -t aetherforge/desktop:1 studio-images
+      - run: python -m tests.studio_qualification ${{ matrix.profiles }} --out .forge/application-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: application-evidence-${{ matrix.group }}
+          path: .forge/application-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn

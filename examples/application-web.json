@@ -1,0 +1,73 @@
+{
+  "goal": "Full-stack web calculator with a server-side sum API and browser UI.",
+  "profile": "web-fullstack",
+  "requirements": [
+    "Provide inputs #a and #b, button #add, result #result",
+    "Compute sum via HTTP API",
+    "After receiving the server response, set data-ready=true on #result"
+  ],
+  "training": [
+    {
+      "label": "positive sum",
+      "input": [
+        {
+          "action": "fill",
+          "selector": "#a",
+          "value": "2"
+        },
+        {
+          "action": "fill",
+          "selector": "#b",
+          "value": "3"
+        },
+        {
+          "action": "click",
+          "selector": "#add"
+        },
+        {
+          "action": "wait",
+          "selector": "#result[data-ready='true']"
+        },
+        {
+          "action": "text",
+          "selector": "#result"
+        }
+      ],
+      "expected": [
+        "5"
+      ]
+    }
+  ],
+  "holdout": [
+    {
+      "label": "negative sum",
+      "input": [
+        {
+          "action": "fill",
+          "selector": "#a",
+          "value": "-9"
+        },
+        {
+          "action": "fill",
+          "selector": "#b",
+          "value": "4"
+        },
+        {
+          "action": "click",
+          "selector": "#add"
+        },
+        {
+          "action": "wait",
+          "selector": "#result[data-ready='true']"
+        },
+        {
+          "action": "text",
+          "selector": "#result"
+        }
+      ],
+      "expected": [
+        "-5"
+      ]
+    }
+  ]
+}
