@@ -65,6 +65,62 @@ function ProjectStudio(){
  <details><summary>Evidence</summary><pre>{JSON.stringify(report,null,2)}</pre></details></>}
  </section>;
 }
+type RuntimeProfile={kind:string;instructions:string;required:string[]};
+function GeneralStudio(){
+ const [caps,setCaps]=useState({studio:false,studio_repository:false});
+ const [profiles,setProfiles]=useState<Record<string,RuntimeProfile>>({});
+ const [goal,setGoal]=useState("Build a stateful notes REST API backed by SQLite.");
+ const [profile,setProfile]=useState("python-db");
+ const [spec,setSpec]=useState(JSON.stringify({goal:"A stateful notes REST API",profile:"python-db",requirements:["Create and list notes","Persist state between requests"],training:[{label:"create then list",input:[{method:"POST",path:"/notes",body:{text:"hello"}},{method:"GET",path:"/notes"}],expected:[{status:201,body:{id:1,text:"hello"}},{status:200,body:[{id:1,text:"hello"}]}]}],holdout:[{label:"different note",input:[{method:"POST",path:"/notes",body:{text:"alpha"}},{method:"GET",path:"/notes"}],expected:[{status:201,body:{id:1,text:"alpha"}},{status:200,body:[{id:1,text:"alpha"}]}]}]},null,2));
+ const [mode,setMode]=useState("run");
+ const [rounds,setRounds]=useState(3);
+ const [candidates,setCandidates]=useState(2);
+ const [busy,setBusy]=useState("");
+ const [error,setError]=useState("");
+ const [report,setReport]=useState<Record<string,unknown>|null>(null);
+ useEffect(()=>{
+  fetch("/api/capabilities").then(r=>r.json()).then(d=>setCaps({studio:d.studio===true,studio_repository:d.studio_repository===true})).catch(()=>{});
+  fetch("/api/studio/profiles").then(r=>r.json()).then(setProfiles).catch(()=>{});
+ },[]);
+ async function request(path:string,payload:unknown){
+  const r=await fetch("/api/studio/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const d=await r.json();if(!r.ok)throw Error(JSON.stringify(d));return d;
+ }
+ async function draft(){
+  setBusy("Planning");setError("");setReport(null);
+  try{const d=await request("plan",{goal,profile:profile||null});setSpec(JSON.stringify(d.contract,null,2));setProfile(d.contract.profile);}
+  catch(e){setError(String(e));}finally{setBusy("");}
+ }
+ async function run(){
+  setBusy("Engineering");setError("");setReport(null);
+  try{setReport(await request(mode,{spec:JSON.parse(spec),rounds,candidates}));}
+  catch(e){setError(String(e));}finally{setBusy("");}
+ }
+ function exportZip(){
+  if(!report||typeof report.bundle_b64!=="string")return;
+  const bytes=Uint8Array.from(atob(report.bundle_b64),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));
+  const a=document.createElement("a");a.href=url;a.download="aetherforge-application.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ const cleanReport=report?Object.fromEntries(Object.entries(report).filter(([k])=>k!=="bundle_b64")):null;
+ return <section><div className="studio-title"><div><h2>Application Engineering Studio</h2><p>Requirements → architecture → implementation → build → acceptance → export.</p></div><strong>{Object.keys(profiles).length} runtime profiles</strong></div>
+ {!caps.studio&&<p role="status">Launch with a configured model provider to enable engineering. Offline synthesis tools remain available below.</p>}
+ <label>Application goal<textarea className="goal-input" value={goal} disabled={!!busy} onChange={e=>setGoal(e.target.value)}/></label>
+ <div className="controls"><label>Planning profile <select value={profile} disabled={!!busy} onChange={e=>setProfile(e.target.value)}><option value="">Automatic selection</option>{Object.keys(profiles).map(p=><option key={p}>{p}</option>)}</select></label><button disabled={!!busy||!caps.studio||!goal.trim()} onClick={draft}>Draft acceptance contract</button></div>
+ {profiles[profile]&&<p className="runtime-note">{profiles[profile].instructions}</p>}
+ <label>Reviewable application contract<textarea value={spec} disabled={!!busy} spellCheck={false} onChange={e=>setSpec(e.target.value)}/></label>
+ <p>Review proposed requirements and test expectations. Held-out cases are never sent to implementation or repair prompts.</p>
+ <div className="controls"><label>Mode <select value={mode} disabled={!!busy} onChange={e=>setMode(e.target.value)}><option value="run">Build new application</option>{caps.studio_repository&&<option value="patch">Repair configured repository</option>}</select></label>
+ <label>Repair rounds <input type="number" min={1} max={3} value={rounds} disabled={!!busy} onChange={e=>setRounds(Number(e.target.value))}/></label><label>Candidate count <input type="number" min={1} max={4} value={candidates} disabled={!!busy||mode==="patch"} onChange={e=>setCandidates(Number(e.target.value))}/></label>
+ <button disabled={!!busy||!caps.studio||![1,2,3].includes(rounds)||![1,2,3,4].includes(candidates)} onClick={run}>{busy?busy+"…":"Engineer application"}</button></div>
+ {busy&&<p role="status">Running the selected local workflow. Runtime evaluation may take several minutes.</p>}{error&&<p role="alert">{error}</p>}
+ {report&&<div className="studio-result"><h3 className={report.accepted===true?"pass":"fail"}>{report.accepted===true?"Accepted":"Not accepted"} · {String(report.reason??"")}</h3>
+ <div className="controls">{typeof report.bundle_b64==="string"&&<button onClick={exportZip}>Download source bundle</button>}<button onClick={()=>download("application-evidence.json",JSON.stringify(cleanReport,null,2))}>Export evidence</button>{typeof report.patch==="string"&&report.patch&&<button onClick={()=>download("proposal.patch",String(report.patch))}>Export patch</button>}</div>
+ {report.architecture!==undefined&&<details open><summary>Architecture</summary><pre>{JSON.stringify(report.architecture,null,2)}</pre></details>}
+ {typeof report.files==="object"&&report.files!==null&&Object.entries(report.files).map(([name,value])=><details key={name}><summary>{name}</summary><pre>{String(value)}</pre></details>)}
+ <details><summary>Complete engineering trace</summary><pre>{JSON.stringify(cleanReport,null,2)}</pre></details></div>}
+ </section>;
+}
 function App(){
  const [spec,setSpec]=useState(JSON.stringify(sample,null,2));
  const [budget,setBudget]=useState(20000);
@@ -91,8 +147,8 @@ function App(){
      setReport(r);
    }catch(e){setError(String(e));}
  }
- return <main><header><span>𝔓 𝔖 ℜ 𝔠 𝔳 𝔊 ♻</span><h1>AetherForge</h1><p>Evidence-driven glyphic synthesis · Local workbench</p></header>
- <section><h2>Specification</h2><p>Supply training and independent holdout examples. Offline mode searches a bounded integer expression grammar.</p>
+ return <main><header><span>𝔓 𝔖 ℜ 𝔠 𝔳 𝔊 ♻</span><h1>AetherForge</h1><p>Universal software engineering · Local-first synthesis and verification</p></header>
+ <GeneralStudio/><details className="subsystems"><summary>Algorithm synthesis and specialized engineering tools</summary><section><h2>Specification</h2><p>Supply training and independent holdout examples. Offline mode searches a bounded integer expression grammar.</p>
  <label htmlFor="spec">JSON specification</label><textarea id="spec" spellCheck={false} value={spec} disabled={busy} onChange={e=>setSpec(e.target.value)}/>
  <div className="controls"><label>Search budget <input type="number" min={1} max={20000} value={budget} onChange={e=>setBudget(Number(e.target.value))}/></label>
  <button disabled={busy||!Number.isInteger(budget)||budget<1||budget>20000} onClick={run}>{busy?'Searching…':'Synthesize'}</button>
@@ -103,6 +159,6 @@ function App(){
  <button onClick={()=>download('evidence.json',JSON.stringify(report,null,2))}>Export report</button>
  {typeof report.source==='string'&&report.accepted&&<><h3>Generated Python</h3><pre>{report.source}</pre><button onClick={()=>download('solution.py',report.source!)}>Export source</button></>}
  {report.events.map((event,i)=><details key={i}><summary>{String(event.glyph??'')} {names[String(event.glyph)]??'Event'} · {i+1}</summary><pre>{JSON.stringify(event,null,2)}</pre></details>)}</section>}
- <Optimizer/><ProjectStudio/></main>;
+ <Optimizer/><ProjectStudio/></details></main>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

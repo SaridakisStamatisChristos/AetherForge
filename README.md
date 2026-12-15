@@ -1,4 +1,10 @@
-# AetherForge
+# AetherForge — Universal Software Engineering Studio
+
+**General application engineering is the primary workflow.** Build APIs, full-stack web applications, database-backed services, native programs, desktop utilities and scoped repository changes with model-assisted architecture, modular synthesis, independent runtime tests, repair and evidence. The exact symbolic/evolutionary optimizer is a separate subsystem.
+
+Start with [the Studio guide](docs/STUDIO.md) for all 18 built-in runtime profiles, local model configuration, natural-language contract drafting, source bundle export, repository repair and custom toolchain extension.
+
+## Original synthesis subsystem
 
 A local-first, evidence-driven implementation of the Universal Glyphic Code Synthesis Engine. The historical React prototype is preserved byte-for-byte in archive/ (Git blob c9ac07f888ab38e5298874da7bf7b5606ea2407d). It is not the operational engine.
 
