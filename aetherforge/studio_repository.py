@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from .studio_contract import source_tree,safe_path,hashes,canonical
 from .studio import evaluate_cases,complete,prompt
-from .studio_profiles import PROFILES
+from .studio_profiles import PROFILES,load_profiles
 
 IGNORED={"node_modules","target","dist","build","venv","__pycache__","vendor"}
 def snapshot(root):
@@ -88,12 +88,13 @@ def main(argv=None):
     from .providers import JSONProvider
     p=argparse.ArgumentParser(description="Propose an application patch without modifying original repository")
     p.add_argument("root",type=Path);p.add_argument("contract",type=Path);p.add_argument("--allow",nargs="+",required=True);p.add_argument("--context",nargs="*",default=[]);p.add_argument("--out",type=Path,required=True)
-    p.add_argument("--provider",choices=["ollama","openai"],required=True);p.add_argument("--endpoint",required=True);p.add_argument("--model",required=True)
+    p.add_argument("--profiles",type=Path);p.add_argument("--provider",choices=["ollama","openai"],required=True);p.add_argument("--endpoint",required=True);p.add_argument("--model",required=True)
     a=p.parse_args(argv)
     if a.contract.stat().st_size>1000000:p.error("contract too large")
-    spec=ApplicationSpec.load(json.loads(a.contract.read_text(encoding="utf-8")),PROFILES)
+    profiles=load_profiles(a.profiles)
+    spec=ApplicationSpec.load(json.loads(a.contract.read_text(encoding="utf-8")),profiles)
     provider=JSONProvider(a.endpoint,a.model,a.provider,os.environ.get("AETHERFORGE_API_KEY"))
-    report=propose_application_patch(a.root,spec,provider,ApplicationRunner(),a.allow,a.context)
+    report=propose_application_patch(a.root,spec,provider,ApplicationRunner(profiles),a.allow,a.context,profiles=profiles)
     a.out.mkdir(parents=True,exist_ok=False)
     (a.out/"evidence.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     if report["accepted"]:

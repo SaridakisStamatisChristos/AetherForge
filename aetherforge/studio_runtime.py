@@ -18,9 +18,9 @@ class ApplicationRunner:
         with tempfile.TemporaryDirectory(prefix="forge-app-") as directory:
             root=Path(directory).resolve()
             write_tree(root,source,p.required)
-            if profile in DRIVERS:
+            name=p.driver or DRIVERS.get(profile)
+            if name:
                 harness=root/"forge_harness";harness.mkdir(mode=0o755)
-                name=DRIVERS[profile]
                 target=harness/name
                 target.write_bytes(resources("aetherforge.studio_harness").joinpath(name).read_bytes());target.chmod(0o644)
             data=inp if p.kind=="stdio" else canonical(inp)

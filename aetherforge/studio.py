@@ -5,7 +5,7 @@ from pathlib import Path
 import sqlite3
 import re
 from .studio_contract import source_tree,safe_path,hashes,canonical,write_tree,ApplicationSpec
-from .studio_profiles import PROFILES
+from .studio_profiles import PROFILES,load_profiles
 
 def architecture(raw,profile):
     if not isinstance(raw,dict) or set(raw)!={"components","interfaces","files"}:raise ValueError("architecture requires components, interfaces, files")
@@ -153,6 +153,20 @@ def export_application(out,spec,report):
         (root/"architecture.json").write_text(json.dumps(report["architecture"],indent=2)+"\n",encoding="utf-8")
         (root/"README.md").write_text("# Generated application\n\nProfile: "+spec.profile+"\n\nUse the selected trusted runtime profile. Review generated code before deployment. The evidence records supplied acceptance cases, not a general correctness or security proof.\n",encoding="utf-8")
 
+def bundle_bytes(spec,report):
+    """Build a portable accepted-source bundle without writing host files."""
+    import io,zipfile
+    if not report.get("accepted"):raise ValueError("cannot bundle rejected application")
+    source=source_tree(report["files"])
+    if hashes(source)!=report["hashes"]:raise ValueError("source/evidence mismatch")
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED) as z:
+        for path,content in source.items():z.writestr("source/"+path,content.encode())
+        z.writestr("contract.json",canonical(spec.data()).encode())
+        z.writestr("evidence.json",canonical(report).encode())
+        z.writestr("architecture.json",canonical(report["architecture"]).encode())
+    return out.getvalue()
+
 def main(argv=None):
     import argparse,os
     from .providers import JSONProvider
@@ -161,10 +175,11 @@ def main(argv=None):
     p.add_argument("contract",type=Path);p.add_argument("--out",type=Path,required=True)
     p.add_argument("--provider",choices=["ollama","openai"]);p.add_argument("--endpoint");p.add_argument("--model")
     p.add_argument("--providers",type=Path,help="JSON list of named provider definitions")
-    p.add_argument("--rounds",type=int,default=3);p.add_argument("--candidates",type=int,default=2);p.add_argument("--memory",type=Path)
+    p.add_argument("--profiles",type=Path,help="trusted local profile catalog additions");p.add_argument("--rounds",type=int,default=3);p.add_argument("--candidates",type=int,default=2);p.add_argument("--memory",type=Path)
     a=p.parse_args(argv)
     if a.contract.stat().st_size>1000000:p.error("contract too large")
-    spec=ApplicationSpec.load(json.loads(a.contract.read_text(encoding="utf-8")),PROFILES)
+    profiles=load_profiles(a.profiles)
+    spec=ApplicationSpec.load(json.loads(a.contract.read_text(encoding="utf-8")),profiles)
     if a.providers:
         if a.provider or a.endpoint or a.model:p.error("choose single provider or ensemble")
         raw=json.loads(a.providers.read_text(encoding="utf-8"))
@@ -173,6 +188,6 @@ def main(argv=None):
     else:
         if not a.provider or not a.endpoint or not a.model:p.error("provider, endpoint and model required")
         providers=[(a.model,JSONProvider(a.endpoint,a.model,a.provider,os.environ.get("AETHERFORGE_API_KEY")))]
-    report=synthesize_application(spec,providers,ApplicationRunner(),a.rounds,a.candidates,ApplicationMemory(a.memory) if a.memory else None)
+    report=synthesize_application(spec,providers,ApplicationRunner(profiles),a.rounds,a.candidates,ApplicationMemory(a.memory) if a.memory else None,profiles)
     export_application(a.out,spec,report);print(report["reason"]);return 0 if report["accepted"] else 1
 if __name__=="__main__":raise SystemExit(main())
