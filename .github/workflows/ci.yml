@@ -64,3 +64,46 @@ jobs:
           path: .forge/advanced/
           include-hidden-files: true
           if-no-files-found: error
+  applications:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: services
+            profiles: python-cli python-api python-db python-distributed node-cli node-api
+          - group: native-c
+            profiles: c-native cpp-native
+          - group: native-rust
+            profiles: rust-native
+          - group: native-go
+            profiles: go-native
+          - group: browser
+            profiles: web-fullstack
+          - group: desktop
+            profiles: desktop-tk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: matrix.group == 'services'
+        run: docker pull python:3.13-slim && docker pull node:22-bookworm
+      - if: matrix.group == 'native-c'
+        run: docker pull gcc:14
+      - if: matrix.group == 'native-rust'
+        run: docker pull rust:1.85
+      - if: matrix.group == 'native-go'
+        run: docker pull golang:1.23
+      - if: matrix.group == 'browser'
+        run: docker build -f studio-images/browser.Dockerfile -t aetherforge/browser:1 studio-images
+      - if: matrix.group == 'desktop'
+        run: docker build -f studio-images/desktop.Dockerfile -t aetherforge/desktop:1 studio-images
+      - run: python -m tests.studio_qualification ${{ matrix.profiles }} --out .forge/application-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: application-evidence-${{ matrix.group }}
+          path: .forge/application-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn
